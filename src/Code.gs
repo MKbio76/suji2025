@@ -75,7 +75,11 @@ const ANKETE_BAN_COLS = {
  * 웹앱 진입점
  */
 function doGet() {
-  return HtmlService.createTemplateFromFile('index')
+  const template = HtmlService.createTemplateFromFile('index');
+  template.classes = getBanList();
+  template.anketeFields = ANKETE_QUESTIONS_7;
+
+  return template
     .evaluate()
     .setTitle('2학년부 설문조사 뷰어')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
@@ -104,6 +108,181 @@ function include(filename) {
       );
     }
   }
+}
+
+/**
+ * 반 비밀번호 검증 (예: 1반 → "1")
+ */
+function validateClassPassword(params) {
+  const ban = Number(params && params.className);
+  const password = String((params && params.password) || '').trim();
+  if (!ban || !password) return false;
+  return password === String(ban);
+}
+
+/**
+ * 반 학생 목록 (카드용 요약)
+ */
+function getSurveyStudents(className) {
+  const ban = Number(className);
+  if (!ban) return [];
+
+  const data = getAllData();
+  return data.students
+    .filter(s => s.ban === ban)
+    .sort((a, b) => a.number - b.number)
+    .map(s => ({
+      id: `${s.ban}-${s.number}-${s.name}`,
+      number: s.number,
+      name: s.name,
+      value: s.values,
+      keyword: s.description,
+      department: s.department,
+      dream: s.career,
+      roleModel: s.futureSelf,
+    }));
+}
+
+/**
+ * 특정 학생 설문 상세
+ */
+function getSurveyDetail(params) {
+  const ban = Number(params && params.className);
+  const studentId = params && params.studentId;
+  if (!ban || !studentId) throw new Error('반 또는 학생 식별자가 없습니다.');
+
+  const students = getAllData().students.filter(s => s.ban === ban);
+  const target = students.find(s => `${s.ban}-${s.number}-${s.name}` === studentId);
+  if (!target) throw new Error('학생을 찾을 수 없습니다.');
+
+  const detail = SURVEY_HEADERS
+    .filter(h => h.col >= 4) // 설문 내용만
+    .map(h => ({ question: h.label, answer: target[h.key] || '' }));
+
+  return {
+    card: { id: studentId, number: target.number, name: target.name },
+    detail: detail,
+  };
+}
+
+/**
+ * 설문 PDF 생성
+ */
+function createStudentPdf(params) {
+  const student = getSurveyDetail(params);
+  const template = HtmlService.createTemplateFromFile('print');
+  template.student = student;
+
+  const html = template.evaluate().setWidth(800).setHeight(1200);
+  const blob = html.getAs('application/pdf').setName(`${student.card.number}번_${student.card.name}.pdf`);
+  const file = DriveApp.createFile(blob);
+  return file.getUrl();
+}
+
+/**
+ * 앙케이트 요약
+ */
+function getAnketeSummary(className) {
+  const ban = Number(className);
+  if (!ban) throw new Error('반 정보가 없습니다.');
+
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error('시트를 찾을 수 없습니다: ' + SHEET_NAME);
+
+  const data = sheet.getDataRange().getValues();
+
+  let headerRowIndex = 0;
+  for (let i = 0; i < Math.min(5, data.length); i++) {
+    const row = data[i];
+    if (row[0] && String(row[0]).includes('타임스탬프')) {
+      headerRowIndex = i;
+      break;
+    }
+  }
+
+  const rows = data.slice(headerRowIndex + 1);
+  const questions = ban === 2 ? ANKETE_QUESTIONS_5 : ANKETE_QUESTIONS_7;
+  const banConfig = ANKETE_BAN_COLS[ban];
+  if (!banConfig) throw new Error('해당 반의 앙케이트 구성이 없습니다.');
+
+  // 학생 기본 정보 맵 (이름 -> {number, name})
+  const studentMap = {};
+  getAllData().students
+    .filter(s => s.ban === ban)
+    .forEach(s => {
+      studentMap[s.name] = { number: s.number, name: s.name };
+    });
+
+  const counts = {}; // questionKey -> name -> count
+  const voters = {}; // questionKey -> name -> [{number,name}]
+  questions.forEach(q => {
+    counts[q.key] = {};
+    voters[q.key] = {};
+  });
+
+  rows.forEach(row => {
+    const selectedBan = row[25]; // Z열: "몇 반인가요?"
+    if (Number(selectedBan) !== ban) return;
+
+    const voterNumber = row[2];
+    const voterName = row[3];
+
+    for (let qIdx = 0; qIdx < banConfig.count; qIdx++) {
+      const colIdx = banConfig.start + qIdx;
+      const answer = row[colIdx];
+      if (!answer || String(answer).trim() === '') continue;
+
+      const questionKey = questions[qIdx] && questions[qIdx].key;
+      if (!questionKey) continue;
+
+      const names = String(answer)
+        .split(',')
+        .map(n => n.trim())
+        .filter(n => n);
+
+      names.forEach(name => {
+        counts[questionKey][name] = (counts[questionKey][name] || 0) + 1;
+        if (!voters[questionKey][name]) voters[questionKey][name] = [];
+        voters[questionKey][name].push({ number: voterNumber, name: voterName });
+      });
+    }
+  });
+
+  // 상위 5명 카드
+  const topPicks = {};
+  questions.forEach(q => {
+    const sorted = Object.entries(counts[q.key])
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([student, count]) => ({ student, count }));
+    topPicks[q.key] = sorted;
+  });
+
+  // 학생별 전체 표 수
+  const studentKeys = new Set();
+  Object.values(counts).forEach(obj => Object.keys(obj).forEach(name => studentKeys.add(name)));
+  Object.values(studentMap).forEach(info => studentKeys.add(info.name));
+
+  const students = Array.from(studentKeys)
+    .map(name => {
+      const base = studentMap[name] || { name };
+      const votes = {};
+      const votedBy = {};
+      questions.forEach(q => {
+        votes[q.key] = counts[q.key][name] || 0;
+        votedBy[q.key] = voters[q.key][name] || [];
+      });
+      return {
+        student: `${base.number ? base.number + '번 ' : ''}${base.name}`,
+        votes: votes,
+        voters: votedBy,
+        sortNumber: base.number || 999,
+      };
+    })
+    .sort((a, b) => a.sortNumber - b.sortNumber || a.student.localeCompare(b.student));
+
+  return { topPicks, students, fields: questions };
 }
 
 /**

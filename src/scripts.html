@@ -1,6 +1,6 @@
 <script>
   const classes = <?!= JSON.stringify(classes) ?>;
-  const anketeFields = <?!= JSON.stringify(anketeFields) ?>;
+  let anketeFields = <?!= JSON.stringify(anketeFields) ?>;
 
   const state = {
     className: '',
@@ -152,6 +152,9 @@
     google.script.run
       .withSuccessHandler((result) => {
         state.ankete = result;
+        if (result.fields) {
+          anketeFields = result.fields;
+        }
         renderAnketeTop(result.topPicks);
         renderAnketeTable(result.students);
       })
