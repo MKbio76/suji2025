@@ -1,0 +1,220 @@
+<script>
+  const classes = <?!= JSON.stringify(classes) ?>;
+  const anketeFields = <?!= JSON.stringify(anketeFields) ?>;
+
+  const state = {
+    className: '',
+    students: [],
+    ankete: null,
+  };
+
+  const classSelect = document.getElementById('classSelect');
+  const classPassword = document.getElementById('classPassword');
+  const enterClass = document.getElementById('enterClass');
+  const passwordError = document.getElementById('passwordError');
+  const modeSection = document.getElementById('modeSection');
+  const surveySection = document.getElementById('surveySection');
+  const anketeSection = document.getElementById('anketeSection');
+  const studentCards = document.getElementById('studentCards');
+  const surveyDetail = document.getElementById('surveyDetail');
+  const surveyClassTitle = document.getElementById('surveyClassTitle');
+  const anketeClassTitle = document.getElementById('anketeClassTitle');
+  const anketeTop = document.getElementById('anketeTop');
+  const anketeTable = document.getElementById('anketeTable');
+
+  function initClassList() {
+    classSelect.innerHTML = classes.map((c) => `<option value="${c}">${c}</option>`).join('');
+  }
+
+  function showSection(section) {
+    modeSection.hidden = section !== 'mode';
+    surveySection.hidden = section !== 'survey';
+    anketeSection.hidden = section !== 'ankete';
+  }
+
+  enterClass.addEventListener('click', () => {
+    const className = classSelect.value;
+    const password = classPassword.value;
+    google.script.run
+      .withSuccessHandler((ok) => {
+        if (ok) {
+          state.className = className;
+          passwordError.hidden = true;
+          modeSection.hidden = false;
+          showSection('mode');
+        } else {
+          passwordError.hidden = false;
+        }
+      })
+      .withFailureHandler((err) => {
+        alert(err.message || err);
+      })
+      .validateClassPassword({ className, password });
+  });
+
+  modeSection.addEventListener('click', (e) => {
+    if (!e.target.dataset.mode) return;
+    const mode = e.target.dataset.mode;
+    if (mode === 'survey') {
+      loadSurvey();
+    } else {
+      loadAnkete();
+    }
+  });
+
+  document.getElementById('backToMode').addEventListener('click', () => showSection('mode'));
+  document.getElementById('backToMode2').addEventListener('click', () => showSection('mode'));
+
+  function loadSurvey() {
+    surveyClassTitle.textContent = `${state.className} 설문 내용`;
+    surveyDetail.hidden = true;
+    studentCards.innerHTML = '<p>불러오는 중...</p>';
+    showSection('survey');
+    google.script.run
+      .withSuccessHandler((students) => {
+        state.students = students;
+        renderStudentCards(students);
+      })
+      .withFailureHandler((err) => alert(err.message || err))
+      .getSurveyStudents(state.className);
+  }
+
+  function renderStudentCards(students) {
+    studentCards.innerHTML = '';
+    if (!students.length) {
+      studentCards.innerHTML = '<p>학생 데이터가 없습니다.</p>';
+      return;
+    }
+    students.forEach((s) => {
+      const card = document.createElement('div');
+      card.className = 'student-card';
+      card.innerHTML = `
+        <h3>${s.number ? s.number + '번 ' : ''}${s.name || ''}</h3>
+        <div class="pill-row">
+          ${makePill('가치', s.value)}
+          ${makePill('키워드', s.keyword)}
+          ${makePill('학과', s.department)}
+          ${makePill('진로', s.dream)}
+          ${makePill('롤모델', s.roleModel)}
+        </div>
+        <button class="primary" data-id="${s.id}">상세 보기</button>
+      `;
+      card.querySelector('button').addEventListener('click', () => loadSurveyDetail(s.id));
+      studentCards.appendChild(card);
+    });
+  }
+
+  function makePill(label, value) {
+    if (!value) return '';
+    return `<span class="pill">${label}: ${value}</span>`;
+  }
+
+  function loadSurveyDetail(id) {
+    surveyDetail.innerHTML = '<p>불러오는 중...</p>';
+    surveyDetail.hidden = false;
+    google.script.run
+      .withSuccessHandler((detail) => renderSurveyDetail(detail))
+      .withFailureHandler((err) => alert(err.message || err))
+      .getSurveyDetail({ className: state.className, studentId: id });
+  }
+
+  function renderSurveyDetail(detail) {
+    const header = `<div class="section-header"><h3>${detail.card.number}번 ${detail.card.name}</h3><div class="actions"><button id="printPdf" class="secondary">PDF로 인쇄</button></div></div>`;
+    const rows = detail.detail
+      .map((qa) => `
+        <div class="qa-row">
+          <div class="qa-label">${qa.question}</div>
+          <div>${qa.answer || '-'}</div>
+        </div>
+      `)
+      .join('');
+    surveyDetail.innerHTML = header + rows;
+    document.getElementById('printPdf').addEventListener('click', () => generatePdf(detail.card.id));
+  }
+
+  function generatePdf(id) {
+    google.script.run
+      .withSuccessHandler((url) => {
+        const link = document.createElement('a');
+        link.href = url;
+        link.target = '_blank';
+        link.click();
+      })
+      .withFailureHandler((err) => alert(err.message || err))
+      .createStudentPdf({ className: state.className, studentId: id });
+  }
+
+  function loadAnkete() {
+    anketeClassTitle.textContent = `${state.className} 앙케이트 결과`;
+    anketeTop.innerHTML = '<p>집계 중...</p>';
+    anketeTable.innerHTML = '';
+    showSection('ankete');
+    google.script.run
+      .withSuccessHandler((result) => {
+        state.ankete = result;
+        renderAnketeTop(result.topPicks);
+        renderAnketeTable(result.students);
+      })
+      .withFailureHandler((err) => alert(err.message || err))
+      .getAnketeSummary(state.className);
+  }
+
+  function renderAnketeTop(top) {
+    if (!top) return;
+    anketeTop.innerHTML = '';
+    Object.keys(top).forEach((key) => {
+      const card = document.createElement('div');
+      card.className = 'ankete-card';
+      card.innerHTML = `<h4>${labelForField(key)}</h4>`;
+      const list = document.createElement('ul');
+      top[key].forEach((row) => {
+        const item = document.createElement('li');
+        item.textContent = `${row.student} - ${row.count}표`;
+        list.appendChild(item);
+      });
+      if (!top[key].length) {
+        const empty = document.createElement('div');
+        empty.textContent = '추천 없음';
+        card.appendChild(empty);
+      } else {
+        card.appendChild(list);
+      }
+      anketeTop.appendChild(card);
+    });
+  }
+
+  function renderAnketeTable(students) {
+    if (!students || !students.length) {
+      anketeTable.innerHTML = '<p>데이터가 없습니다.</p>';
+      return;
+    }
+    const fields = anketeFields.map((f) => ({ key: f.key, label: f.label }));
+    const header = `
+      <thead>
+        <tr>
+          <th>학생</th>
+          ${fields.map((f) => `<th>${f.label}</th>`).join('')}
+        </tr>
+      </thead>`;
+    const body = students
+      .map((s) => {
+        const cells = fields
+          .map((f) => {
+            const count = s.votes[f.key] || 0;
+            const voters = (s.voters[f.key] || []).map((v) => `${v.number} ${v.name}`).join(', ');
+            return `<td><div class="tooltip">${count}표<div class="tooltip-text">${voters || '없음'}</div></div></td>`;
+          })
+          .join('');
+        return `<tr><td>${s.student}</td>${cells}</tr>`;
+      })
+      .join('');
+    anketeTable.innerHTML = `<table>${header}<tbody>${body}</tbody></table>`;
+  }
+
+  function labelForField(key) {
+    const found = anketeFields.find((f) => f.key === key);
+    return (found && found.label) || key;
+  }
+
+  initClassList();
+</script>
