@@ -1,247 +1,352 @@
-const CONFIG = {
-  spreadsheetId: '16CVnNfR2Td-zJ5lFf2KPCdizdY4opzlfLc9lDw_NB-E',
-  classPasswords: {
-    '1반': '1',
-    '2반': '2',
-    '3반': '3'
-  },
-  survey: {
-    // Width of one student block (A-K = 11 columns)
-    blockWidth: 11,
-    // Row number that contains the column labels inside each block.
-    headerRow: 1,
-    // Rows that hold the summary fields for the card view. Update these to match the sheet.
-    summaryRows: {
-      numberRow: 2,
-      nameRow: 2,
-      valueRow: 5,
-      keywordRow: 6,
-      departmentRow: 5,
-      dreamRow: 5,
-      roleModelRow: 6
-    },
-    // Column offsets inside a student block. Adjust these to your layout.
-    summaryColumns: {
-      classOffset: 0,
-      numberOffset: 1,
-      nameOffset: 2,
-      valueOffset: 0,
-      keywordOffset: 0,
-      departmentOffset: 1,
-      dreamOffset: 2,
-      roleModelOffset: 1
-    },
-    // Where detailed Q/A pairs start.
-    detailStartRow: 7,
-    // Column offsets for detail question text and answers.
-    detailColumns: {
-      questionOffset: 0,
-      answerOffset: 0
-    }
-  },
-  ankete: {
-    responseSheetName: '응답 시트',
-    classColumn: 'B',
-    numberColumn: 'C',
-    nameColumn: 'D',
-    // Update the labels and columns to match AT:DK in your sheet.
-    fields: [
-      { key: 'role', label: '1인1역', column: 'AT' },
-      { key: 'care', label: '배려심', column: 'AU' },
-      { key: 'attitude', label: '수업태도', column: 'AV' },
-      { key: 'service', label: '봉사심', column: 'AW' },
-      { key: 'moodMaker', label: '분위기메이커', column: 'AX' },
-      { key: 'moodDown', label: '분위기저해', column: 'AY' },
-      { key: 'rude', label: '예의없음', column: 'AZ' }
-    ]
-  }
+/**
+ * 2학년부 설문조사 웹앱 - 백엔드 코드
+ */
+
+// ===== 설정 =====
+const SPREADSHEET_ID = '1Tl7jUUmOehZLRYVwxr5JFpYD50UETU_I1EFdKhY6qQE';
+const SHEET_NAME = '응답';  // 시트명 변경
+
+// 헤더 정의 (A~Y열: 설문 응답)
+const SURVEY_HEADERS = [
+  { key: 'timestamp', label: '타임스탬프', col: 0 },
+  { key: 'ban', label: '반', col: 1 },
+  { key: 'number', label: '번호', col: 2 },
+  { key: 'name', label: '이름', col: 3 },
+  { key: 'values', label: '인생에서 중요하게 생각하는 가치', col: 4 },
+  { key: 'description', label: '나를 표현하는 키워드', col: 5 },
+  { key: 'department', label: '진학을 원하는 학과', col: 6 },
+  { key: 'career', label: '진로희망(직업)', col: 7 },
+  { key: 'futureSelf', label: '진로희망(되고싶은 사람)', col: 8 },
+  { key: 'activity1', label: '의미있는 활동 [1]', col: 9 },
+  { key: 'activity2', label: '의미있는 활동 [2]', col: 10 },
+  { key: 'activity3', label: '의미있는 활동 [3]', col: 11 },
+  { key: 'activity4', label: '의미있는 활동 [4]', col: 12 },
+  { key: 'activity5', label: '의미있는 활동 [5]', col: 13 },
+  { key: 'regret', label: '아쉬웠던 일', col: 14 },
+  { key: 'consideration', label: '[행발] 배려', col: 15 },
+  { key: 'majorFit', label: '[행발] 전공적합성', col: 16 },
+  { key: 'cooperation', label: '[행발] 협력', col: 17 },
+  { key: 'conflictMgmt', label: '[행발] 갈등관리', col: 18 },
+  { key: 'selfMgmt', label: '[행발] 자기관리', col: 19 },
+  { key: 'safetyEdu1', label: '안전교육 [1]', col: 20 },
+  { key: 'safetyEdu2', label: '안전교육 [2]', col: 21 },
+  { key: 'safetyEdu3', label: '안전교육 [3]', col: 22 },
+  { key: 'safetyEdu4', label: '안전교육 [4]', col: 23 },
+  { key: 'safetyEdu5', label: '안전교육 [5]', col: 24 }
+];
+
+// 앙케이트 질문 정의
+const ANKETE_QUESTIONS_7 = [
+  { key: 'role', label: '1인1역 열심히', type: 'positive' },
+  { key: 'care', label: '배려심', type: 'positive' },
+  { key: 'attitude', label: '수업태도', type: 'positive' },
+  { key: 'service', label: '봉사심', type: 'positive' },
+  { key: 'mood', label: '분위기 메이커', type: 'positive' },
+  { key: 'disturbance', label: '수업 지장', type: 'negative' },
+  { key: 'rude', label: '예의 부족', type: 'negative' }
+];
+
+const ANKETE_QUESTIONS_5 = [
+  { key: 'role', label: '1인1역 열심히', type: 'positive' },
+  { key: 'care', label: '배려심', type: 'positive' },
+  { key: 'attitude', label: '수업태도', type: 'positive' },
+  { key: 'service', label: '봉사심', type: 'positive' },
+  { key: 'mood', label: '분위기 메이커', type: 'positive' }
+];
+
+// 반별 앙케이트 열 시작 인덱스 (0-based)
+const ANKETE_BAN_COLS = {
+  1: { start: 26, count: 7 },   // AA~AG
+  2: { start: 33, count: 5 },   // AH~AL (고발 없음)
+  3: { start: 38, count: 7 },   // AM~AS
+  4: { start: 45, count: 7 },   // AT~AZ
+  5: { start: 52, count: 7 },   // BA~BG
+  6: { start: 59, count: 7 },   // BH~BN
+  7: { start: 66, count: 7 },   // BO~BU
+  8: { start: 73, count: 7 },   // BV~CB
+  9: { start: 80, count: 7 },   // CC~CI
+  10: { start: 87, count: 7 },  // CJ~CP
+  11: { start: 94, count: 7 },  // CQ~CW
+  12: { start: 101, count: 7 }, // CX~DD
+  13: { start: 108, count: 7 }  // DE~DK
 };
 
+/**
+ * 웹앱 진입점
+ */
 function doGet() {
-  const template = HtmlService.createTemplateFromFile('index');
-  template.classes = Object.keys(CONFIG.classPasswords);
-  template.anketeFields = CONFIG.ankete.fields;
-  return template
+  return HtmlService.createTemplateFromFile('index')
     .evaluate()
-    .setTitle('학생 설문 & 앙케이트 뷰어')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+    .setTitle('2학년부 설문조사 뷰어')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+/**
+ * HTML 파일 include 함수
+ */
 function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
-function getSurveyStudents(className) {
-  const sheet = getClassSheet(className);
-  const values = sheet.getDataRange().getValues();
-  const students = buildSurveyStudents(values);
-  const sorted = students.sort((a, b) => (a.number || 0) - (b.number || 0));
-  return sorted.map(({ card }) => card);
-}
-
-function getSurveyDetail(request) {
-  const sheet = getClassSheet(request.className);
-  const values = sheet.getDataRange().getValues();
-  const students = buildSurveyStudents(values);
-  const target = students.find((s) => String(s.card.id) === String(request.studentId));
-  if (!target) {
-    throw new Error('학생을 찾을 수 없습니다.');
-  }
-  return target;
-}
-
-function createStudentPdf(request) {
-  const detail = getSurveyDetail(request);
-  const template = HtmlService.createTemplateFromFile('print');
-  template.student = detail;
-  const html = template.evaluate().getContent();
-  const blob = Utilities.newBlob(html, 'text/html', `${detail.card.name}.html`);
-  const pdfBlob = blob.getAs('application/pdf');
-  const file = DriveApp.createFile(pdfBlob).setName(`${detail.card.name}.pdf`);
-  return file.getUrl();
-}
-
-function getAnketeSummary(className) {
-  const { rows, headers } = getAnketeRows(className);
-  const students = buildAnketeTallies(rows, headers);
-  const topPicks = buildTopPicks(students);
-  return { students, topPicks };
-}
-
-function getClassSheet(className) {
-  const ss = SpreadsheetApp.openById(CONFIG.spreadsheetId);
-  const sheet = ss.getSheetByName(className);
-  if (!sheet) {
-    throw new Error(`시트 '${className}' 를 찾을 수 없습니다.`);
-  }
-  return sheet;
-}
-
-function buildSurveyStudents(values) {
-  const layout = CONFIG.survey;
-  const students = [];
-  const headerRow = layout.headerRow - 1;
-  const labelRow = values[headerRow] || [];
-
-  for (let startCol = 0; startCol < values[0].length; startCol += layout.blockWidth) {
-    const card = buildSurveyCard(values, startCol, layout, labelRow, students.length + 1);
-    const detail = buildSurveyDetail(values, startCol, layout, labelRow);
-    students.push({ card, detail });
-  }
-  return students;
-}
-
-function buildSurveyCard(values, startCol, layout, labelRow, id) {
-  const getCell = (row, offset) => values[row - 1]?.[startCol + offset] ?? '';
-  const summaryColumns = layout.summaryColumns;
-  const card = {
-    id,
-    className: getCell(layout.summaryRows.numberRow, summaryColumns.classOffset),
-    number: Number(getCell(layout.summaryRows.numberRow, summaryColumns.numberOffset)) || 0,
-    name: getCell(layout.summaryRows.nameRow, summaryColumns.nameOffset),
-    value: getCell(layout.summaryRows.valueRow, summaryColumns.valueOffset),
-    keyword: getCell(layout.summaryRows.keywordRow, summaryColumns.keywordOffset),
-    department: getCell(layout.summaryRows.departmentRow, summaryColumns.departmentOffset),
-    dream: getCell(layout.summaryRows.dreamRow, summaryColumns.dreamOffset),
-    roleModel: getCell(layout.summaryRows.roleModelRow, summaryColumns.roleModelOffset)
-  };
-
-  return card;
-}
-
-function buildSurveyDetail(values, startCol, layout, labelRow) {
-  const detail = [];
-  for (let row = layout.detailStartRow - 1; row < values.length; row++) {
-    const question = values[row]?.[startCol + layout.detailColumns.questionOffset];
-    const answer = values[row]?.[startCol + layout.detailColumns.answerOffset];
-    if (!question && !answer) {
-      continue;
+/**
+ * 전체 데이터 가져오기 (설문 응답 A~Y열)
+ */
+function getAllData() {
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    
+    if (!sheet) {
+      throw new Error('시트를 찾을 수 없습니다: ' + SHEET_NAME);
     }
-    detail.push({ question: question || `Q${detail.length + 1}`, answer: answer || '' });
-  }
-  return detail;
-}
 
-function getAnketeRows(className) {
-  const ss = SpreadsheetApp.openById(CONFIG.spreadsheetId);
-  const sheet = ss.getSheetByName(CONFIG.ankete.responseSheetName);
-  if (!sheet) {
-    throw new Error(`시트 '${CONFIG.ankete.responseSheetName}' 를 찾을 수 없습니다.`);
-  }
-  const values = sheet.getDataRange().getValues();
-  const headers = values[0];
-  const classCol = columnToIndex(CONFIG.ankete.classColumn);
-  const filtered = values.slice(1).filter((row) => String(row[classCol]) === String(className));
-  return { rows: filtered, headers };
-}
+    const data = sheet.getDataRange().getValues();
+    
+    // 헤더 행 찾기 (타임스탬프, 반, 번호, 이름이 있는 행)
+    let headerRowIndex = 0;
+    for (let i = 0; i < Math.min(5, data.length); i++) {
+      const row = data[i];
+      if (row[0] && String(row[0]).includes('타임스탬프')) {
+        headerRowIndex = i;
+        break;
+      }
+    }
+    
+    const rows = data.slice(headerRowIndex + 1);
 
-function buildAnketeTallies(rows, headers) {
-  const cfg = CONFIG.ankete;
-  const nameCol = columnToIndex(cfg.nameColumn);
-  const numberCol = columnToIndex(cfg.numberColumn);
-  const tallies = {};
-
-  rows.forEach((row) => {
-    const voter = { number: row[numberCol], name: row[nameCol] };
-    cfg.fields.forEach((field) => {
-      const pick = row[columnToIndex(field.column)];
-      if (!pick) return;
-      const key = normalizeKey(pick);
-      if (!tallies[key]) {
-        tallies[key] = {
-          student: pick,
-          votes: {},
-          voters: {}
+    // 데이터 정제
+    const students = rows
+      .filter(row => row[1] && row[2] && row[3])
+      .map(row => {
+        const student = {
+          timestamp: row[0] ? String(row[0]) : '',
+          ban: Number(row[1]),
+          number: Number(row[2]),
+          name: String(row[3] || ''),
+          // 모든 설문 항목
+          values: String(row[4] || ''),
+          description: String(row[5] || ''),
+          department: String(row[6] || ''),
+          career: String(row[7] || ''),
+          futureSelf: String(row[8] || ''),
+          activity1: String(row[9] || ''),
+          activity2: String(row[10] || ''),
+          activity3: String(row[11] || ''),
+          activity4: String(row[12] || ''),
+          activity5: String(row[13] || ''),
+          regret: String(row[14] || ''),
+          consideration: String(row[15] || ''),
+          majorFit: String(row[16] || ''),
+          cooperation: String(row[17] || ''),
+          conflictMgmt: String(row[18] || ''),
+          selfMgmt: String(row[19] || ''),
+          safetyEdu1: String(row[20] || ''),
+          safetyEdu2: String(row[21] || ''),
+          safetyEdu3: String(row[22] || ''),
+          safetyEdu4: String(row[23] || ''),
+          safetyEdu5: String(row[24] || '')
         };
-      }
-      tallies[key].votes[field.key] = (tallies[key].votes[field.key] || 0) + 1;
-      if (!tallies[key].voters[field.key]) {
-        tallies[key].voters[field.key] = [];
-      }
-      tallies[key].voters[field.key].push(voter);
-    });
-  });
+        return student;
+      });
 
-  return Object.values(tallies).map((entry) => ({
-    student: entry.student,
-    votes: cfg.fields.reduce((acc, field) => {
-      acc[field.key] = entry.votes[field.key] || 0;
-      return acc;
-    }, {}),
-    voters: entry.voters
-  }));
-}
-
-function buildTopPicks(students) {
-  const cfg = CONFIG.ankete;
-  const top = {};
-  cfg.fields.forEach((field) => {
-    const ranked = students
-      .map((s) => ({ student: s.student, count: s.votes[field.key] || 0 }))
-      .filter((s) => s.count > 0)
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5);
-    top[field.key] = ranked;
-  });
-  return top;
-}
-
-function columnToIndex(column) {
-  let index = 0;
-  column.toUpperCase().split('').forEach((char) => {
-    index = index * 26 + (char.charCodeAt(0) - 64);
-  });
-  return index - 1;
-}
-
-function normalizeKey(value) {
-  return String(value).trim();
-}
-
-function validateClassPassword(payload) {
-  const correct = CONFIG.classPasswords[payload.className];
-  if (!correct) {
-    throw new Error('등록되지 않은 반입니다.');
+    return {
+      students: students,
+      totalCount: students.length,
+      headers: SURVEY_HEADERS
+    };
+  } catch (error) {
+    console.error('getAllData 오류:', error);
+    throw error;
   }
-  return String(payload.password).trim() === String(correct);
+}
+
+/**
+ * 반 목록 가져오기
+ */
+function getBanList() {
+  try {
+    const data = getAllData();
+    const banSet = new Set(data.students.map(s => s.ban));
+    return Array.from(banSet).sort((a, b) => a - b);
+  } catch (error) {
+    console.error('getBanList 오류:', error);
+    throw error;
+  }
+}
+
+/**
+ * 앙케이트 데이터 가져오기 (Z열 이후)
+ * 반별로 가장 많이 추천받은 학생을 집계
+ */
+function getAnketeData() {
+  try {
+    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    
+    if (!sheet) {
+      throw new Error('시트를 찾을 수 없습니다: ' + SHEET_NAME);
+    }
+
+    const data = sheet.getDataRange().getValues();
+    
+    // 헤더 행 찾기
+    let headerRowIndex = 0;
+    for (let i = 0; i < Math.min(5, data.length); i++) {
+      const row = data[i];
+      if (row[0] && String(row[0]).includes('타임스탬프')) {
+        headerRowIndex = i;
+        break;
+      }
+    }
+    
+    const rows = data.slice(headerRowIndex + 1);
+    
+    // 반별 결과 초기화
+    const results = {};
+    for (let ban = 1; ban <= 13; ban++) {
+      results[ban] = {};
+      const questions = ban === 2 ? ANKETE_QUESTIONS_5 : ANKETE_QUESTIONS_7;
+      questions.forEach(q => {
+        results[ban][q.key] = {};
+      });
+    }
+    
+    // 데이터 집계
+    rows.forEach(row => {
+      const selectedBan = row[25]; // Z열: "몇 반인가요?"
+      if (!selectedBan || isNaN(Number(selectedBan))) return;
+      
+      const ban = Number(selectedBan);
+      if (ban < 1 || ban > 13) return;
+      
+      const banConfig = ANKETE_BAN_COLS[ban];
+      if (!banConfig) return;
+      
+      const questions = ban === 2 ? ANKETE_QUESTIONS_5 : ANKETE_QUESTIONS_7;
+      
+      // 해당 반의 각 질문에 대해 집계
+      for (let qIdx = 0; qIdx < banConfig.count; qIdx++) {
+        const colIdx = banConfig.start + qIdx;
+        const answer = row[colIdx];
+        
+        if (!answer || String(answer).trim() === '') continue;
+        
+        const questionKey = questions[qIdx].key;
+        
+        // 쉼표로 구분된 여러 학생 처리
+        const names = String(answer).split(',').map(n => n.trim()).filter(n => n);
+        
+        names.forEach(name => {
+          if (!results[ban][questionKey][name]) {
+            results[ban][questionKey][name] = 0;
+          }
+          results[ban][questionKey][name]++;
+        });
+      }
+    });
+    
+    // 결과를 테이블 형태로 변환
+    const tableData = {};
+    
+    for (let ban = 1; ban <= 13; ban++) {
+      const questions = ban === 2 ? ANKETE_QUESTIONS_5 : ANKETE_QUESTIONS_7;
+      
+      tableData[ban] = questions.map(q => {
+        const counts = results[ban][q.key] || {};
+        
+        // 득표수로 정렬
+        const sorted = Object.entries(counts)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5); // 상위 5명만
+        
+        return {
+          question: q.label,
+          type: q.type,
+          topStudents: sorted.map(([name, count]) => ({ name, count }))
+        };
+      });
+    }
+    
+    return {
+      data: tableData,
+      banList: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    };
+  } catch (error) {
+    console.error('getAnketeData 오류:', error);
+    throw error;
+  }
+}
+
+/**
+ * 특정 반의 학생 목록 가져오기 (인쇄용)
+ */
+function getStudentsByBan(ban) {
+  try {
+    const data = getAllData();
+    return data.students
+      .filter(s => s.ban === ban)
+      .sort((a, b) => a.number - b.number);
+  } catch (error) {
+    console.error('getStudentsByBan 오류:', error);
+    throw error;
+  }
+}
+
+/**
+ * 통계 데이터
+ */
+function getStatistics() {
+  try {
+    const data = getAllData();
+    const students = data.students;
+    
+    const banCounts = {};
+    students.forEach(s => {
+      banCounts[s.ban] = (banCounts[s.ban] || 0) + 1;
+    });
+    
+    return {
+      totalCount: students.length,
+      banCounts: banCounts
+    };
+  } catch (error) {
+    console.error('getStatistics 오류:', error);
+    throw error;
+  }
+}
+
+// ===== 디버깅 =====
+function debugTestGetAllData() {
+  const result = getAllData();
+  console.log('학생 수:', result.totalCount);
+  if (result.students.length > 0) {
+    console.log('첫 번째 학생:', JSON.stringify(result.students[0], null, 2));
+  }
+}
+
+function debugTestAnkete() {
+  const result = getAnketeData();
+  console.log('반 목록:', result.banList);
+  console.log('3반 결과:', JSON.stringify(result.data[3], null, 2));
+}
+/**
+ * B열이 1인 C열의 값들을 오름차순으로 정렬하여 쉼표로 구분해 반환합니다.
+ *
+ * @param {range} range B열과 C열을 포함하는 범위
+ * @return {string} 오름차순으로 정렬된, 쉼표로 구분된 C열 값들
+ * @customfunction
+ */
+function GET_SORTED_C_VALUES_WHERE_B_IS_1(range) {
+  var result = [];
+  for (var i = 0; i < range.length; i++) {
+    if (range[i][0] == 1) {
+      result.push(range[i][1]);
+    }
+  }
+  result.sort(function(a, b) {return a - b});
+  return result.join(',');
+}
+function getSheetName() {
+  return SpreadsheetApp.getActiveSpreadsheet().getActiveSheet().getName();
 }
