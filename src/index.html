@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>학생 설문 & 앙케이트 뷰어</title>
+    <?!= include('styles'); ?>
+  </head>
+  <body>
+    <header class="app-header">
+      <h1>학생 설문 &amp; 앙케이트 뷰어</h1>
+      <p class="hint">반을 선택하고 암호(1반=1, 2반=2, ...)를 입력하세요.</p>
+    </header>
+
+    <main id="app">
+      <section class="card">
+        <div class="field">
+          <label for="classSelect">반 선택</label>
+          <select id="classSelect"></select>
+        </div>
+        <div class="field">
+          <label for="classPassword">암호</label>
+          <input id="classPassword" type="password" placeholder="반 암호" />
+          <button id="enterClass" class="primary">입장</button>
+          <div id="passwordError" class="error" hidden>암호가 올바르지 않습니다.</div>
+        </div>
+      </section>
+
+      <section id="modeSection" class="card" hidden>
+        <h2>페이지 선택</h2>
+        <div class="mode-buttons">
+          <button data-mode="survey" class="primary">학생 설문 내용</button>
+          <button data-mode="ankete" class="secondary">학생 앙케이트 결과</button>
+        </div>
+      </section>
+
+      <section id="surveySection" class="card" hidden>
+        <div class="section-header">
+          <h2 id="surveyClassTitle"></h2>
+          <div class="actions">
+            <button id="backToMode" class="secondary">뒤로</button>
+          </div>
+        </div>
+        <div id="studentCards" class="student-grid"></div>
+        <div id="surveyDetail" class="detail" hidden></div>
+      </section>
+
+      <section id="anketeSection" class="card" hidden>
+        <div class="section-header">
+          <h2 id="anketeClassTitle"></h2>
+          <div class="actions">
+            <button id="backToMode2" class="secondary">뒤로</button>
+          </div>
+        </div>
+        <div id="anketeTop" class="ankete-top"></div>
+        <div id="anketeTable" class="ankete-table"></div>
+      </section>
+    </main>
+
+    <?!= include('scripts'); ?>
+  </body>
+</html>

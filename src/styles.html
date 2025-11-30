@@ -1,0 +1,242 @@
+<style>
+  :root {
+    --primary: #2563eb;
+    --secondary: #0ea5e9;
+    --border: #e5e7eb;
+    --bg: #f8fafc;
+    --text: #0f172a;
+  }
+
+  body {
+    font-family: "Pretendard", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .app-header {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    padding: 20px 24px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+  }
+
+  h2 {
+    margin: 0 0 12px;
+  }
+
+  .hint {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+  }
+
+  main {
+    max-width: 1200px;
+    margin: 20px auto;
+    padding: 0 16px 32px;
+  }
+
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 12px 24px rgba(15, 23, 42, 0.06);
+  }
+
+  .field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+  }
+
+  label {
+    width: 90px;
+    font-weight: 600;
+  }
+
+  select,
+  input[type="password"],
+  button {
+    font-size: 15px;
+  }
+
+  select,
+  input[type="password"] {
+    flex: 1;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #f8fafc;
+  }
+
+  button {
+    cursor: pointer;
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: none;
+    font-weight: 700;
+  }
+
+  button.primary {
+    background: var(--primary);
+    color: white;
+  }
+
+  button.secondary {
+    background: var(--secondary);
+    color: white;
+  }
+
+  .mode-buttons {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .student-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+
+  .student-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #f8fafc;
+  }
+
+  .student-card h3 {
+    margin: 0 0 4px;
+    font-size: 16px;
+  }
+
+  .pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .pill {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+
+  .student-card button {
+    align-self: flex-start;
+  }
+
+  .detail {
+    margin-top: 16px;
+    border-top: 1px dashed var(--border);
+    padding-top: 16px;
+  }
+
+  .qa-row {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .qa-row:last-child {
+    border-bottom: none;
+  }
+
+  .qa-label {
+    font-weight: 700;
+  }
+
+  .error {
+    color: #ef4444;
+    font-size: 14px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ankete-top {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  .ankete-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    background: #f8fafc;
+  }
+
+  .ankete-card ul {
+    padding-left: 18px;
+    margin: 6px 0 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    text-align: left;
+  }
+
+  th {
+    background: #f1f5f9;
+  }
+
+  .tooltip {
+    position: relative;
+    display: inline-block;
+  }
+
+  .tooltip .tooltip-text {
+    visibility: hidden;
+    background-color: #0f172a;
+    color: #fff;
+    text-align: left;
+    padding: 8px;
+    border-radius: 8px;
+    position: absolute;
+    z-index: 1;
+    min-width: 180px;
+    bottom: 125%;
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25);
+  }
+
+  .tooltip:hover .tooltip-text {
+    visibility: visible;
+  }
+</style>
