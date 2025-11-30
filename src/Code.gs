@@ -84,9 +84,26 @@ function doGet() {
 
 /**
  * HTML 파일 include 함수
+ * - Apps Script 파일 이름이 `index`, `styles`, `scripts`, `print`인지 확인합니다.
+ * - 일부 편집기에서 확장자를 이름에 포함해 만들었을 때도 동작하도록 방어 로직을 넣었습니다.
  */
 function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+  const baseName = String(filename || '').replace(/\.html$/i, '');
+
+  try {
+    return HtmlService.createHtmlOutputFromFile(baseName).getContent();
+  } catch (err) {
+    // 확장자가 포함된 이름으로 생성된 경우 한 번 더 시도
+    try {
+      return HtmlService.createHtmlOutputFromFile(baseName + '.html').getContent();
+    } catch (err2) {
+      throw new Error(
+        "HTML 파일을 찾을 수 없습니다: '" +
+          filename +
+          "'. 프로젝트에 index/styles/scripts/print 파일이 모두 있는지, 이름과 대소문자가 일치하는지 확인하세요."
+      );
+    }
+  }
 }
 
 /**

@@ -9,7 +9,7 @@ Google Apps Script와 HTML 템플릿으로 학생 설문/앙케이트 결과를 
 
 ## 사용 방법
 1. Google Apps Script 프로젝트를 만들고 `Code.gs`에 `src/Code.gs` 내용을 붙여넣습니다.
-2. 같은 프로젝트에 HTML 파일(`index`, `styles`, `scripts`, `print`)을 생성해 `src` 폴더의 내용을 복사합니다.
+2. 같은 프로젝트에 HTML 파일(`index`, `styles`, `scripts`, `print`)을 **확장자 없이** 이름 그대로 생성해 `src` 폴더의 내용을 복사합니다. (파일 이름에 `.html`을 붙여 만들면 `styles`를 찾을 수 없다는 오류가 날 수 있습니다.)
 3. `CONFIG` 객체에 있는 `spreadsheetId`, `classPasswords`, 설문 블록/행/열 위치, 앙케이트 열(A1 표기)을 실제 시트 구조에 맞게 수정합니다.
 4. 배포: "배포 > 새 배포"에서 웹앱을 선택하고 실행 권한을 설정합니다.
 
